@@ -1,0 +1,1987 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#004b93">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ŞOK Görev">
+    <title>ŞOK Mağaza Görev Planlayıcı</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .sok-yellow { background-color: #ffdd00; color: #0f172a; }
+        .sok-red { background-color: #e30613; color: #ffffff; }
+        .sok-blue { background-color: #004b93; color: #ffffff; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900">
+    <!-- Toast / Bildirim Kutusu -->
+    <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-sm w-[92%] px-4 py-3 rounded-2xl shadow-lg text-sm font-semibold text-white bg-slate-900"></div>
+
+    <!-- Tam Ekran Mobil Giriş Ekranı -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-amber-50 via-white to-slate-100">
+        <div class="w-full max-w-sm bg-white border border-slate-200 rounded-3xl p-6 shadow-xl">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="w-12 h-12 rounded-2xl sok-yellow flex items-center justify-center font-extrabold text-xl shadow-sm">ŞOK</div>
+                <div>
+                    <h1 class="text-lg font-extrabold text-slate-900 leading-tight">Görev Planlayıcı</h1>
+                    <p class="text-xs text-slate-500">Sicil No ve PIN ile giriş yapın</p>
+                </div>
+            </div>
+
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label for="loginSicil" class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1.5">Sicil No</label>
+                    <input id="loginSicil" type="text" inputmode="numeric" autocomplete="username" required
+                        placeholder="Örn: 1001"
+                        class="w-full px-4 py-3.5 text-base font-semibold rounded-2xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <div>
+                    <label for="loginPin" class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1.5">PIN / Şifre</label>
+                    <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password" required
+                        placeholder="••••"
+                        class="w-full px-4 py-3.5 text-base font-semibold rounded-2xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <p id="loginError" class="text-xs font-semibold text-rose-600 hidden"></p>
+                <button type="submit" class="w-full py-3.5 rounded-2xl sok-blue font-bold text-base shadow-md active:scale-[0.99] transition">
+                    Giriş Yap
+                </button>
+            </form>
+
+            <div class="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
+                <div class="font-semibold text-slate-700">Demo Hesaplar:</div>
+                <div>Yönetici: <span class="font-mono">1001</span> / <span class="font-mono">1234</span></div>
+                <div>Yönetici Yrd.: <span class="font-mono">1002</span> / <span class="font-mono">1234</span></div>
+                <div>Personel: <span class="font-mono">1003</span> / <span class="font-mono">1234</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ana Uygulama Ekranı -->
+    <div id="appShell" class="hidden min-h-screen pb-12">
+        <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+            <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl sok-yellow flex items-center justify-center font-extrabold text-sm shrink-0">ŞOK</div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span id="currentUserName" class="text-sm font-bold text-slate-900 truncate">-</span>
+                            <span id="currentUserRoleBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 shrink-0">-</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500">Sicil: <span id="currentUserSicil" class="font-mono">-</span></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <input id="selectedDateInput" type="date" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                    <button id="logoutBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Çıkış</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-5xl mx-auto px-4 py-4 space-y-4">
+            <!-- Aylık Puan Sıralaması -->
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900">Aylık Puan Sıralaması</h2>
+                        <p id="monthLabelText" class="text-xs text-slate-500">-</p>
+                    </div>
+                    <div class="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-extrabold text-blue-800">
+                        Puanım: <span id="myMonthlyPoints">0</span>
+                    </div>
+                </div>
+                <div id="leaderboardList" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+            </section>
+
+            <!-- Mobil Bildirim Ayarları (Yönetici ve Yardımcısı) -->
+            <section id="pushNotificationCard" class="manager-only bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-extrabold text-slate-900">Telefon Bildirimleri (PWA)</h2>
+                            <span id="pushStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Kontrol ediliyor</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">Kasadayım, Moladayım ve mola aşımı uyarılarını telefon bildirimi olarak alın.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="enablePushBtn" type="button" class="px-3.5 py-2 rounded-xl sok-blue text-xs font-extrabold shadow-sm">
+                            Bildirimleri Aç
+                        </button>
+                        <button id="testPushBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
+                            Test Gönder
+                        </button>
+                    </div>
+                </div>
+                <p id="pushHintText" class="mt-2 text-[11px] text-slate-500">
+                    İpucu: iPhone/Android tarayıcı menüsünden <strong>Ana Ekrana Ekle</strong> diyerek uygulama gibi kurabilirsiniz.
+                </p>
+            </section>
+
+            <!-- Kasa Nöbeti & Saatlik Puan (Herkes) -->
+            <section id="cashierCard" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-extrabold text-slate-900">Kasa Nöbeti</h2>
+                            <span id="cashierStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Pasif</span>
+                        </div>
+                        <p id="cashierStatusText" class="text-xs text-slate-500 mt-0.5">Kasaya geçtiğinizde başlatın; saatlik +15 puan kazanılır.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="cashierTimerBox" class="hidden px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-mono font-extrabold text-emerald-800">
+                            00:00:00
+                        </div>
+                        <button id="cashierToggleBtn" type="button" class="px-4 py-2.5 rounded-xl sok-blue text-xs font-extrabold shadow-sm">
+                            Kasadayım
+                        </button>
+                    </div>
+                </div>
+                <div id="cashierLogsList" class="mt-3 space-y-1.5"></div>
+            </section>
+
+            <!-- Mola Takibi (Herkes) -->
+            <section id="breakCard" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-extrabold text-slate-900">Mola Takibi</h2>
+                            <span id="breakStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Pasif</span>
+                        </div>
+                        <p id="breakStatusText" class="text-xs text-slate-500 mt-0.5">Molaya çıkarken başlatın, dönünce bitirin; tüm mola saatleri kaydedilir.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="breakTimerBox" class="hidden px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-mono font-extrabold text-amber-800">
+                            00:00:00
+                        </div>
+                        <button id="breakToggleBtn" type="button" class="px-4 py-2.5 rounded-xl sok-yellow text-xs font-extrabold shadow-sm">
+                            Moladayım
+                        </button>
+                    </div>
+                </div>
+                <div id="breakLimitInfo" class="mt-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700"></div>
+                <div id="managerBreakAlertsBox" class="manager-only hidden mt-2.5 space-y-1.5"></div>
+                <div id="managerBreakOverviewBox" class="manager-only hidden mt-3"></div>
+                <div id="managerBreakNotificationsBox" class="manager-only hidden mt-2.5 space-y-1.5"></div>
+                <div id="breakLogsList" class="mt-3 space-y-1.5"></div>
+            </section>
+
+            <!-- Günlük Görevler (Herkes) -->
+            <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <!-- Personel Vardiya Takibi + 1 Haftalık Mağaza Vardiya Tablosu -->
+                <div id="myShiftCard" class="hidden mb-4 bg-blue-50/70 border border-blue-200 rounded-2xl p-3.5">
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-blue-700">Vardiyam</div>
+                            <div id="myTodayShiftText" class="text-sm font-bold text-slate-900">Bugün: -</div>
+                        </div>
+                        <span id="myShiftBadge" class="px-2.5 py-1 rounded-full text-xs font-bold sok-blue">-</span>
+                    </div>
+                    <div id="myWeekShiftGrid" class="grid grid-cols-7 gap-1 text-center"></div>
+
+                    <div class="mt-3.5 pt-3 border-t border-blue-200/80">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-700">Mağaza 1 Haftalık Vardiya Planı</div>
+                            <span class="text-[10px] font-semibold text-slate-500">Salt okunur</span>
+                        </div>
+                        <div id="storeWeekShiftTable" class="overflow-x-auto rounded-xl border border-blue-100 bg-white"></div>
+                    </div>
+                </div>
+
+                <!-- Personel Gelen Palet & Ortak Barkod Teyitli Atma Kartı -->
+                <div id="staffPalletCard" class="hidden mb-4 bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-amber-800">Gelen Paletler &amp; Atma Görevi</div>
+                            <div class="text-xs text-slate-600">Paleti atmak için barkodu okutun; 1 paleti birden fazla kişi ortak atabilir ve puan kazanır.</div>
+                        </div>
+                        <div class="px-3 py-1 rounded-xl bg-white border border-amber-300 text-xs font-extrabold text-amber-900">
+                            Kalan Toplam: <span id="staffTotalPallets">0</span>
+                        </div>
+                    </div>
+                    <div id="staffPalletSummaryGrid" class="grid grid-cols-3 gap-2"></div>
+
+                    <form id="staffPalletUnloadForm" class="bg-white border border-amber-200 rounded-2xl p-3 space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <select id="staffPalletCategorySelect" class="sm:col-span-4 px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-semibold"></select>
+                            <div class="sm:col-span-5 flex items-center gap-1.5">
+                                <input id="staffPalletBarcodeInput" type="text" required readonly
+                                    placeholder="Barkod okutun (elle giriş kapalı)"
+                                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-slate-100 font-mono font-bold text-slate-800 cursor-not-allowed">
+                                <button id="staffOpenScannerBtn" type="button"
+                                    class="px-3 py-2.5 rounded-xl sok-blue text-xs font-extrabold whitespace-nowrap shrink-0">
+                                    Kamera
+                                </button>
+                            </div>
+                            <button type="submit" class="sm:col-span-3 px-3 py-2.5 rounded-xl sok-yellow text-sm font-extrabold">
+                                Paleti Attım (+Puan)
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <span id="scannerStatusText">Hazır: El terminali / barkod okuyucu veya Kamera ile okutun.</span>
+                            <button id="staffClearBarcodeBtn" type="button" class="font-bold text-rose-600 hover:underline">Barkodu Temizle</button>
+                        </div>
+                        <div>
+                            <div class="text-[11px] font-bold text-slate-600 mb-1.5">Bu paleti birlikte atan ekip (1 veya birden fazla kişi seçin):</div>
+                            <div id="staffCoWorkersList" class="flex flex-wrap gap-1.5"></div>
+                        </div>
+                    </form>
+
+                    <div id="staffUnloadedLog" class="space-y-1.5"></div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 class="text-base font-extrabold text-slate-900">Günlük Görevler</h2>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" data-filter="all" class="task-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white">Tümü</button>
+                        <button type="button" data-filter="open" class="task-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Açık</button>
+                        <button type="button" data-filter="done" class="task-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Tamamlanan</button>
+                    </div>
+                </div>
+
+                <!-- Görev Ekleme (Yönetici ve Yardımcısı) -->
+                <form id="addTaskForm" class="manager-only grid grid-cols-1 sm:grid-cols-12 gap-2 mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <input id="taskTitleInput" type="text" required placeholder="Yeni görev başlığı (ortak havuza düşer)..."
+                        class="sm:col-span-8 px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <input id="taskPointsInput" type="number" min="5" max="100" step="5" value="15" title="Görev puanı"
+                        class="sm:col-span-2 px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-semibold">
+                    <button type="submit" class="sm:col-span-2 px-3 py-2.5 rounded-xl sok-blue text-sm font-bold">Ekle</button>
+                </form>
+
+                <div id="taskList" class="space-y-2"></div>
+            </section>
+
+            <!-- Palet Yönetimi (Yönetici ve Yardımcısı) -->
+            <section id="palletSection" class="manager-only bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900">Palet Takibi &amp; Devir</h2>
+                        <p class="text-xs text-slate-500">Seçili gün için gelen paletleri girin, barkod okutun veya teyitli devredin.</p>
+                    </div>
+                    <button id="openRolloverConfirmBtn" type="button" class="px-3.5 py-2 rounded-xl sok-red text-xs font-bold shadow-sm">
+                        Kalanı Ertesi Güne Devret
+                    </button>
+                </div>
+
+                <!-- Haftalık Sevkiyat Günleri Girişi (Yönetici ve Yardımcısı) -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-extrabold text-slate-900">Haftalık Sevkiyat Günleri</div>
+                            <div class="text-[11px] text-slate-500">Kategoriye tıklayarak haftanın sevkiyat günlerini işaretleyin (sadece yönetici / yardımcı).</div>
+                        </div>
+                        <select id="shipmentCategorySelect" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white"></select>
+                    </div>
+                    <div id="shipmentDaysGrid" class="grid grid-cols-7 gap-1.5"></div>
+                    <div id="selectedDayShipmentBadge" class="text-[11px] font-semibold text-blue-700"></div>
+                </div>
+
+                <!-- Barkod Okutma / Kategori Eşleştirme -->
+                <form id="barcodeScanForm" class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-2xl bg-amber-50/70 border border-amber-200">
+                    <div class="sm:col-span-6 flex items-center gap-1.5">
+                        <input id="barcodeInput" type="text" required readonly
+                            placeholder="Palet barkodu okutun (elle giriş kapalı)"
+                            class="w-full px-3 py-2.5 rounded-xl border border-amber-300 text-sm bg-amber-100/60 font-mono font-bold text-slate-800 cursor-not-allowed">
+                        <button id="managerOpenScannerBtn" type="button"
+                            class="px-3 py-2.5 rounded-xl sok-blue text-xs font-extrabold whitespace-nowrap shrink-0">
+                            Kamera
+                        </button>
+                    </div>
+                    <select id="barcodeCategorySelect" class="sm:col-span-4 px-3 py-2.5 rounded-xl border border-amber-300 text-sm bg-white"></select>
+                    <button type="submit" class="sm:col-span-2 px-3 py-2.5 rounded-xl sok-yellow text-sm font-bold">Düş / Kaydet</button>
+                </form>
+
+                <div id="palletGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+                <!-- Palet Atma Raporu (Yönetici & Yardımcısı) -->
+                <div class="pt-3 border-t border-slate-200 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold text-slate-900">Palet İrsaliye &amp; Atma Raporu</h3>
+                            <p class="text-[11px] text-slate-500">Seçili gün barkod okutularak atılan paletler ve atan personeller.</p>
+                        </div>
+                        <span id="managerPalletReportCount" class="px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-bold text-slate-700">0 palet</span>
+                    </div>
+                    <div id="managerPalletReportList" class="overflow-x-auto rounded-2xl border border-slate-200 bg-white"></div>
+                </div>
+            </section>
+
+            <!-- Ekip & Haftalık Vardiya Planı (Yönetici ve Yardımcısı) -->
+            <section id="teamSection" class="manager-only bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900">Ekip &amp; Haftalık Vardiya</h2>
+                        <p class="text-xs text-slate-500">Yeni personel ekleyin veya personelin üzerine tıklayıp haftalık vardiyasını düzenleyin.</p>
+                    </div>
+                </div>
+
+                <form id="addStaffForm" class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <input id="staffSicilInput" type="text" inputmode="numeric" required placeholder="Sicil No"
+                        class="sm:col-span-2 px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <input id="staffNameInput" type="text" required placeholder="Ad Soyad"
+                        class="sm:col-span-4 px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <select id="staffRoleSelect" class="sm:col-span-3 px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                        <option value="staff">Mağaza Personeli</option>
+                        <option value="assistant_manager">Mağaza Yönetici Yardımcısı</option>
+                        <option value="manager">Mağaza Yöneticisi</option>
+                    </select>
+                    <input id="staffPinInput" type="password" inputmode="numeric" required placeholder="PIN (4 hane)"
+                        class="sm:col-span-2 px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <button type="submit" class="sm:col-span-1 px-3 py-2.5 rounded-xl sok-blue text-sm font-bold">+</button>
+                </form>
+
+                <div id="staffList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Haftalık Vardiya Düzenleme Modalı -->
+    <div id="shiftModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <h3 id="shiftModalTitle" class="text-base font-extrabold text-slate-900">-</h3>
+                    <p id="shiftModalSubtitle" class="text-xs text-slate-500">-</p>
+                </div>
+                <button id="closeShiftModalBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">Kapat</button>
+            </div>
+            <div id="shiftDayTabs" class="grid grid-cols-7 gap-1"></div>
+            <div id="shiftOptions" class="grid grid-cols-2 gap-2"></div>
+            <button id="saveShiftModalBtn" type="button" class="w-full py-3 rounded-2xl sok-blue text-sm font-bold">Vardiyayı Kaydet</button>
+        </div>
+    </div>
+
+    <!-- Barkod Kamera Tarayıcı Modalı -->
+    <div id="barcodeScannerModal" class="fixed inset-0 z-50 hidden bg-slate-900/75 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl p-4 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">Palet Barkodu Okut</h3>
+                    <p id="scannerHintText" class="text-xs text-slate-500">Barkodu çerçeveye hizalayın.</p>
+                </div>
+                <button id="closeBarcodeScannerBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">Kapat</button>
+            </div>
+            <div class="relative rounded-2xl overflow-hidden bg-black aspect-video flex items-center justify-center">
+                <video id="barcodeVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                <div class="pointer-events-none absolute inset-6 border-2 border-amber-400 rounded-xl shadow-[0_0_0_9999px_rgba(15,23,42,0.35)]"></div>
+            </div>
+            <div id="scannerFallbackNote" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+                Tarayıcınızda kamera barkod algılama desteklenmiyorsa harici/USB barkod okuyucu ile okutabilirsiniz.
+            </div>
+        </div>
+    </div>
+
+    <!-- Palet Devir Teyit Modalı -->
+    <div id="rolloverModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl p-5 shadow-2xl space-y-4">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">Palet Devir Teyidi</h3>
+                <p class="text-xs text-slate-500">Kalan paletler ertesi güne devredilecek. Onaylıyor musunuz?</p>
+            </div>
+            <div id="rolloverSummary" class="max-h-52 overflow-y-auto space-y-1.5 text-xs bg-slate-50 p-3 rounded-2xl border border-slate-200"></div>
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input id="rolloverConfirmCheckbox" type="checkbox" class="w-4 h-4 rounded">
+                <span>Kalan paletleri kontrol ettim, ertesi güne devretmeyi teyit ediyorum.</span>
+            </label>
+            <div class="flex gap-2">
+                <button id="cancelRolloverBtn" type="button" class="flex-1 py-2.5 rounded-2xl bg-slate-100 text-xs font-bold text-slate-700">Vazgeç</button>
+                <button id="confirmRolloverBtn" type="button" disabled class="flex-1 py-2.5 rounded-2xl sok-red text-xs font-bold disabled:opacity-40">Devri Onayla</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'sok_gorev_planlayici_v2';
+        const WEEK_DAYS = [
+            { key: 'mon', label: 'Pzt' },
+            { key: 'tue', label: 'Sal' },
+            { key: 'wed', label: 'Çar' },
+            { key: 'thu', label: 'Per' },
+            { key: 'fri', label: 'Cum' },
+            { key: 'sat', label: 'Cmt' },
+            { key: 'sun', label: 'Paz' }
+        ];
+        const SHIFT_TYPES = ['Sabah', 'Ara', 'Akşam', 'Tam Gün', 'İzinli'];
+        const PALLET_CATEGORIES = ['Taze Gıda', 'Meyve Sebze', 'Reyon'];
+
+        function todayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const local = new Date(now.getTime() - offset * 60000);
+            return local.toISOString().slice(0, 10);
+        }
+
+        function monthKeyFromISO(isoDate) {
+            return (isoDate || todayISO()).slice(0, 7);
+        }
+
+        function addDaysISO(isoDate, delta) {
+            const [y, m, d] = isoDate.split('-').map(Number);
+            const dt = new Date(Date.UTC(y, m - 1, d + delta));
+            return dt.toISOString().slice(0, 10);
+        }
+
+        function getWeekDayKey(isoDate) {
+            const [y, m, d] = isoDate.split('-').map(Number);
+            const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+            const map = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+            return map[day];
+        }
+
+        function normalizeRole(role) {
+            if (role === 'manager' || role === 'assistant_manager' || role === 'staff') return role;
+            if (role === 'admin') return 'manager';
+            return 'staff';
+        }
+
+        function roleLabel(role) {
+            const r = normalizeRole(role);
+            if (r === 'manager') return 'Mağaza Yöneticisi';
+            if (r === 'assistant_manager') return 'Mağaza Yönetici Yardımcısı';
+            return 'Mağaza Personeli';
+        }
+
+        function isManagerOrAssistant(session) {
+            if (!session) return false;
+            const r = normalizeRole(session.role);
+            return r === 'manager' || r === 'assistant_manager';
+        }
+
+        function createDefaultState() {
+            const today = todayISO();
+            const monthKey = monthKeyFromISO(today);
+            const defaultPlan = { mon: 'Sabah', tue: 'Sabah', wed: 'Ara', thu: 'Akşam', fri: 'Sabah', sat: 'Akşam', sun: 'İzinli' };
+            return {
+                session: null,
+                selectedDate: today,
+                taskFilter: 'all',
+                staff: [
+                    { sicil: '1001', name: 'Ahmet Yılmaz', role: 'manager', pin: '1234', shift: 'Sabah' },
+                    { sicil: '1002', name: 'Elif Kaya', role: 'assistant_manager', pin: '1234', shift: 'Ara' },
+                    { sicil: '1003', name: 'Mert Demir', role: 'staff', pin: '1234', shift: 'Sabah' }
+                ],
+                weeklyShifts: {
+                    '1001': { ...defaultPlan },
+                    '1002': { mon: 'Ara', tue: 'Ara', wed: 'Sabah', thu: 'Sabah', fri: 'Akşam', sat: 'İzinli', sun: 'Ara' },
+                    '1003': { mon: 'Sabah', tue: 'Akşam', wed: 'Akşam', thu: 'İzinli', fri: 'Sabah', sat: 'Sabah', sun: 'Ara' }
+                },
+                monthlyPoints: {
+                    [monthKey]: {
+                        '1001': 45,
+                        '1002': 60,
+                        '1003': 75
+                    }
+                },
+                tasks: [
+                    { id: 't1', date: today, title: 'Kasa önü düzeni ve etiket kontrolü', assignee: 'Mert Demir', points: 15, done: false },
+                    { id: 't2', date: today, title: 'İçecek reyonu FIFO yerleşimi', assignee: 'Mert Demir', points: 20, done: true },
+                    { id: 't3', date: today, title: 'Gün sonu kasa mutabakatı', assignee: 'Elif Kaya', points: 15, done: false }
+                ],
+                palletsByDate: {
+                    [today]: {
+                        'Taze Gıda': 2,
+                        'Meyve Sebze': 2,
+                        'Reyon': 4
+                    }
+                },
+                palletBarcodeMap: {},
+                scannedBarcodesByDate: {},
+                weeklyShipments: {
+                    'Taze Gıda': ['mon', 'wed', 'fri'],
+                    'Meyve Sebze': ['tue', 'thu', 'sat'],
+                    'Reyon': ['mon', 'thu']
+                },
+                activeCashierSessions: {},
+                cashierLogsByDate: {},
+                activeBreakSessions: {},
+                breakLogsByDate: {},
+                managerNotificationsByDate: {}
+            };
+        }
+
+        function loadState() {
+            const fallback = createDefaultState();
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                return {
+                    ...fallback,
+                    ...parsed,
+                    staff: Array.isArray(parsed.staff) && parsed.staff.length ? parsed.staff : fallback.staff,
+                    weeklyShifts: parsed.weeklyShifts || fallback.weeklyShifts,
+                    monthlyPoints: parsed.monthlyPoints || fallback.monthlyPoints,
+                    tasks: Array.isArray(parsed.tasks) ? parsed.tasks : fallback.tasks,
+                    palletBarcodeMap: parsed.palletBarcodeMap || {},
+                    scannedBarcodesByDate: parsed.scannedBarcodesByDate || {},
+                    palletUnloadsByDate: parsed.palletUnloadsByDate || {},
+                    activeCashierSessions: parsed.activeCashierSessions || {},
+                    cashierLogsByDate: parsed.cashierLogsByDate || {},
+                    activeBreakSessions: parsed.activeBreakSessions || {},
+                    breakLogsByDate: parsed.breakLogsByDate || {},
+                    managerNotificationsByDate: parsed.managerNotificationsByDate || {},
+                    weeklyShipments: {
+                        ...fallback.weeklyShipments,
+                        ...(parsed.weeklyShipments || {})
+                    }
+                };
+            } catch (err) {
+                console.error('State okuma hatası:', err);
+                return fallback;
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                console.error('State kayıt hatası:', err);
+            }
+        }
+
+        let state = loadState();
+        let editingShiftSicil = null;
+        let editingShiftDay = 'mon';
+        let activeBarcodeTargetInputId = 'staffPalletBarcodeInput';
+        let scannerStream = null;
+        let scannerRafId = null;
+        let scannerDetector = null;
+        let hidBuffer = '';
+        let hidLastKeyTime = 0;
+
+        function setScannedBarcodeValue(inputId, rawValue, sourceLabel = 'Barkod Okuyucu') {
+            const clean = String(rawValue || '').trim().toUpperCase();
+            const el = document.getElementById(inputId);
+            if (!el || !clean) return;
+            el.value = clean;
+            const status = document.getElementById('scannerStatusText');
+            if (status) {
+                status.textContent = `${sourceLabel} ile okundu: ${clean}`;
+            }
+            showToast(`Barkod okundu: ${clean}`);
+        }
+
+        function stopBarcodeScanner() {
+            if (scannerRafId) {
+                cancelAnimationFrame(scannerRafId);
+                scannerRafId = null;
+            }
+            if (scannerStream) {
+                scannerStream.getTracks().forEach(track => track.stop());
+                scannerStream = null;
+            }
+            const video = document.getElementById('barcodeVideo');
+            if (video) video.srcObject = null;
+            document.getElementById('barcodeScannerModal').classList.add('hidden');
+        }
+
+        async function startBarcodeScanner(targetInputId) {
+            activeBarcodeTargetInputId = targetInputId;
+            const modal = document.getElementById('barcodeScannerModal');
+            const note = document.getElementById('scannerFallbackNote');
+            const video = document.getElementById('barcodeVideo');
+            note.classList.add('hidden');
+            modal.classList.remove('hidden');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                note.classList.remove('hidden');
+                showToast('Kamera erişimi desteklenmiyor; harici okuyucu kullanın.', true);
+                return;
+            }
+
+            try {
+                scannerStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' } },
+                    audio: false
+                });
+                video.srcObject = scannerStream;
+                await video.play();
+
+                if ('BarcodeDetector' in window) {
+                    const formats = ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code', 'itf'];
+                    scannerDetector = new window.BarcodeDetector({ formats });
+                    const detectLoop = async () => {
+                        if (!scannerStream || modal.classList.contains('hidden')) return;
+                        try {
+                            const codes = await scannerDetector.detect(video);
+                            if (codes && codes.length > 0 && codes[0].rawValue) {
+                                setScannedBarcodeValue(activeBarcodeTargetInputId, codes[0].rawValue, 'Kamera');
+                                stopBarcodeScanner();
+                                return;
+                            }
+                        } catch (_) {
+                            // Kare okuma denemesi sırasında geçici hataları yoksay
+                        }
+                        scannerRafId = requestAnimationFrame(detectLoop);
+                    };
+                    scannerRafId = requestAnimationFrame(detectLoop);
+                } else {
+                    note.classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error('Kamera başlatma hatası:', err);
+                note.classList.remove('hidden');
+                showToast('Kamera açılamadı. İzinleri kontrol edin.', true);
+            }
+        }
+
+        // Harici/USB/Bluetooth barkod okuyucu (HID) hızlı tuş akışını yakalar; elle yazmayı engeller
+        document.addEventListener('keydown', function(e) {
+            if (!state.session) return;
+            const activeTag = document.activeElement?.tagName;
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+                return;
+            }
+            const now = Date.now();
+            if (now - hidLastKeyTime > 120) {
+                hidBuffer = '';
+            }
+            hidLastKeyTime = now;
+
+            if (e.key === 'Enter') {
+                if (hidBuffer.length >= 4) {
+                    const targetId = isManagerOrAssistant(state.session) && !document.getElementById('barcodeInput').value
+                        ? 'barcodeInput'
+                        : 'staffPalletBarcodeInput';
+                    setScannedBarcodeValue(targetId, hidBuffer, 'Okuyucu');
+                }
+                hidBuffer = '';
+                return;
+            }
+            if (e.key.length === 1) {
+                hidBuffer += e.key;
+            }
+        });
+
+        document.getElementById('staffOpenScannerBtn').addEventListener('click', function() {
+            startBarcodeScanner('staffPalletBarcodeInput');
+        });
+        document.getElementById('managerOpenScannerBtn').addEventListener('click', function() {
+            startBarcodeScanner('barcodeInput');
+        });
+        document.getElementById('closeBarcodeScannerBtn').addEventListener('click', stopBarcodeScanner);
+        document.getElementById('staffClearBarcodeBtn').addEventListener('click', function() {
+            document.getElementById('staffPalletBarcodeInput').value = '';
+            document.getElementById('scannerStatusText').textContent = 'Barkod temizlendi. Yeni palet barkodu okutun.';
+        });
+
+        let toastTimer = null;
+        function showToast(message, isError = false) {
+            const box = document.getElementById('toastBox');
+            if (!box) return;
+            box.textContent = message;
+            box.className = `fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[92%] px-4 py-3 rounded-2xl shadow-lg text-sm font-semibold text-white ${isError ? 'bg-rose-600' : 'bg-slate-900'}`;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => box.classList.add('hidden'), 3000);
+        }
+
+        function applyRoleVisibility() {
+            const canManage = isManagerOrAssistant(state.session);
+            document.querySelectorAll('.manager-only').forEach(el => {
+                el.classList.toggle('hidden', !canManage);
+            });
+        }
+
+        function getStaffShiftForDate(sicil, isoDate) {
+            const dayKey = getWeekDayKey(isoDate);
+            const plan = state.weeklyShifts?.[sicil];
+            if (plan && plan[dayKey]) return plan[dayKey];
+            const person = state.staff.find(s => s.sicil === sicil);
+            return person?.shift || 'Sabah';
+        }
+
+        function addPointsForAssignee(assigneeName, isoDate, delta) {
+            const person = state.staff.find(s => s.name === assigneeName);
+            if (!person) return;
+            const monthKey = monthKeyFromISO(isoDate);
+            if (!state.monthlyPoints) state.monthlyPoints = {};
+            if (!state.monthlyPoints[monthKey]) state.monthlyPoints[monthKey] = {};
+            const current = Number(state.monthlyPoints[monthKey][person.sicil] || 0);
+            state.monthlyPoints[monthKey][person.sicil] = Math.max(0, current + Number(delta || 0));
+        }
+
+        function renderLeaderboard() {
+            const monthKey = monthKeyFromISO(state.selectedDate);
+            const board = state.monthlyPoints?.[monthKey] || {};
+            const labelEl = document.getElementById('monthLabelText');
+            if (labelEl) labelEl.textContent = `Dönem: ${monthKey} · Görev ve palet teyidiyle puan kazanılır.`;
+
+            const myPoints = Number(board[state.session?.sicil] || 0);
+            const myEl = document.getElementById('myMonthlyPoints');
+            if (myEl) myEl.textContent = String(myPoints);
+
+            const ranked = [...state.staff]
+                .map(p => ({ ...p, points: Number(board[p.sicil] || 0) }))
+                .sort((a, b) => b.points - a.points);
+
+            const listEl = document.getElementById('leaderboardList');
+            if (!listEl) return;
+            listEl.innerHTML = ranked.map((p, idx) => {
+                const isMe = p.sicil === state.session?.sicil;
+                return `
+                    <div class="p-3 rounded-2xl border ${isMe ? 'border-blue-400 bg-blue-50/60' : 'border-slate-200 bg-slate-50/70'} flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-extrabold text-slate-900 truncate">#${idx + 1} ${p.name}${isMe ? ' (Sen)' : ''}</div>
+                            <div class="text-[10px] text-slate-500 truncate">${roleLabel(p.role)}</div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-blue-700 shrink-0">${p.points}p</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        const CASHIER_POINTS_PER_HOUR = 15;
+        let cashierIntervalId = null;
+
+        function formatDuration(ms) {
+            const totalSec = Math.max(0, Math.floor(ms / 1000));
+            const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+            const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+            const s = String(totalSec % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        function ensureCashierLogsDay(dateStr) {
+            if (!state.cashierLogsByDate) state.cashierLogsByDate = {};
+            if (!Array.isArray(state.cashierLogsByDate[dateStr])) {
+                state.cashierLogsByDate[dateStr] = [];
+            }
+            return state.cashierLogsByDate[dateStr];
+        }
+
+        function renderCashierCard() {
+            if (!state.session) return;
+            if (!state.activeCashierSessions) state.activeCashierSessions = {};
+            const mySicil = state.session.sicil;
+            const active = state.activeCashierSessions[mySicil];
+            const badge = document.getElementById('cashierStatusBadge');
+            const text = document.getElementById('cashierStatusText');
+            const timerBox = document.getElementById('cashierTimerBox');
+            const btn = document.getElementById('cashierToggleBtn');
+            const logsEl = document.getElementById('cashierLogsList');
+
+            if (cashierIntervalId) {
+                clearInterval(cashierIntervalId);
+                cashierIntervalId = null;
+            }
+
+            if (active && active.startedAt) {
+                badge.textContent = 'Kasada';
+                badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+                text.textContent = `Başlangıç: ${active.startTimeLabel} · Çıkınca "Kasadan Çıktım" diyerek puanınızı alın.`;
+                timerBox.classList.remove('hidden');
+                btn.textContent = 'Kasadan Çıktım';
+                btn.className = 'px-4 py-2.5 rounded-xl sok-red text-xs font-extrabold shadow-sm';
+
+                const updateTimer = () => {
+                    const elapsed = Date.now() - active.startedAt;
+                    const estPoints = Math.max(0, Math.round((elapsed / 3600000) * CASHIER_POINTS_PER_HOUR));
+                    timerBox.textContent = `${formatDuration(elapsed)} (~${estPoints}p)`;
+                };
+                updateTimer();
+                cashierIntervalId = setInterval(updateTimer, 1000);
+            } else {
+                badge.textContent = 'Pasif';
+                badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600';
+                text.textContent = `Kasaya geçtiğinizde başlatın; saatlik +${CASHIER_POINTS_PER_HOUR} puan kazanılır.`;
+                timerBox.classList.add('hidden');
+                btn.textContent = 'Kasadayım';
+                btn.className = 'px-4 py-2.5 rounded-xl sok-blue text-xs font-extrabold shadow-sm';
+            }
+
+            const logs = ensureCashierLogsDay(state.selectedDate);
+            if (!logs.length) {
+                logsEl.innerHTML = '';
+            } else {
+                logsEl.innerHTML = logs.slice(0, 5).map(item => `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <div>
+                            <span class="font-bold text-slate-900">${item.name}</span>
+                            <span class="text-slate-500 ml-1">${item.startTime} - ${item.endTime} (${item.minutes} dk)</span>
+                        </div>
+                        <span class="font-extrabold text-emerald-700">+${item.points}p</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        document.getElementById('cashierToggleBtn').addEventListener('click', function() {
+            if (!state.session) return;
+            if (!state.activeCashierSessions) state.activeCashierSessions = {};
+            const sicil = state.session.sicil;
+            const active = state.activeCashierSessions[sicil];
+
+            if (!active) {
+                const now = new Date();
+                state.activeCashierSessions[sicil] = {
+                    sicil,
+                    name: state.session.name,
+                    date: state.selectedDate,
+                    startedAt: now.getTime(),
+                    startTimeLabel: now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+                };
+                saveState();
+                renderCashierCard();
+                showToast('Kasa nöbeti başladı. Saatlik puanınız birikiyor.');
+            } else {
+                const now = new Date();
+                const elapsedMs = Math.max(0, now.getTime() - active.startedAt);
+                const minutes = Math.max(1, Math.round(elapsedMs / 60000));
+                const earnedPoints = Math.max(1, Math.round((elapsedMs / 3600000) * CASHIER_POINTS_PER_HOUR));
+
+                addPointsForAssignee(active.name, active.date || state.selectedDate, earnedPoints);
+                const logs = ensureCashierLogsDay(active.date || state.selectedDate);
+                logs.unshift({
+                    id: 'c_' + Date.now(),
+                    sicil,
+                    name: active.name,
+                    startTime: active.startTimeLabel,
+                    endTime: now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+                    minutes,
+                    points: earnedPoints
+                });
+
+                delete state.activeCashierSessions[sicil];
+                saveState();
+                renderLeaderboard();
+                renderCashierCard();
+                showToast(`Kasadan çıkıldı (${minutes} dk). +${earnedPoints} puan hesabınıza eklendi.`);
+            }
+        });
+
+        let breakIntervalId = null;
+
+        function getBreakLimitMinutes(sicil, isoDate) {
+            const shift = getStaffShiftForDate(sicil, isoDate);
+            return shift === 'Tam Gün' ? 90 : 60;
+        }
+
+        function getUsedBreakMinutes(sicil, dateStr) {
+            const logs = ensureBreakLogsDay(dateStr);
+            return logs
+                .filter(item => item.sicil === sicil)
+                .reduce((sum, item) => sum + Number(item.minutes || 0), 0);
+        }
+
+        function ensureBreakLogsDay(dateStr) {
+            if (!state.breakLogsByDate) state.breakLogsByDate = {};
+            if (!Array.isArray(state.breakLogsByDate[dateStr])) {
+                state.breakLogsByDate[dateStr] = [];
+            }
+            return state.breakLogsByDate[dateStr];
+        }
+
+        function ensureManagerNotificationsDay(dateStr) {
+            if (!state.managerNotificationsByDate) state.managerNotificationsByDate = {};
+            if (!Array.isArray(state.managerNotificationsByDate[dateStr])) {
+                state.managerNotificationsByDate[dateStr] = [];
+            }
+            return state.managerNotificationsByDate[dateStr];
+        }
+
+        function pushManagerBreakNotification(dateStr, message, type = 'info') {
+            const list = ensureManagerNotificationsDay(dateStr);
+            const timeLabel = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            list.unshift({
+                id: 'mn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                time: timeLabel,
+                message,
+                type
+            });
+            if (list.length > 15) list.length = 15;
+            sendBrowserNotification('ŞOK Mağaza Bildirimi', message);
+        }
+
+        function sendBrowserNotification(title, body) {
+            try {
+                if (!('Notification' in window)) return;
+                if (Notification.permission === 'granted') {
+                    new Notification(title, {
+                        body,
+                        icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="%23ffdd00"/><text x="50%" y="56%" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="22" fill="%230f172a">ŞOK</text></svg>'
+                    });
+                }
+            } catch (err) {
+                console.warn('Bildirim gönderilemedi:', err);
+            }
+        }
+
+        function renderPushNotificationStatus() {
+            const badge = document.getElementById('pushStatusBadge');
+            const enableBtn = document.getElementById('enablePushBtn');
+            const hint = document.getElementById('pushHintText');
+            if (!badge || !enableBtn) return;
+
+            if (!('Notification' in window)) {
+                badge.textContent = 'Desteklenmiyor';
+                badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700';
+                enableBtn.disabled = true;
+                enableBtn.classList.add('opacity-50');
+                if (hint) hint.textContent = 'Bu tarayıcı masaüstü/mobil web bildirimlerini desteklemiyor.';
+                return;
+            }
+
+            if (Notification.permission === 'granted') {
+                badge.textContent = 'Açık';
+                badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+                enableBtn.textContent = 'İzin Verildi';
+            } else if (Notification.permission === 'denied') {
+                badge.textContent = 'Engellendi';
+                badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700';
+                enableBtn.textContent = 'Ayarlardan Açın';
+            } else {
+                badge.textContent = 'Kapalı';
+                badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800';
+                enableBtn.textContent = 'Bildirimleri Aç';
+            }
+        }
+
+        document.getElementById('enablePushBtn').addEventListener('click', async function() {
+            if (!('Notification' in window)) {
+                showToast('Bu tarayıcı bildirimleri desteklemiyor.', true);
+                return;
+            }
+            try {
+                const perm = await Notification.requestPermission();
+                renderPushNotificationStatus();
+                if (perm === 'granted') {
+                    showToast('Bildirimler açıldı! Artık anlık uyarı alacaksınız.');
+                    sendBrowserNotification('ŞOK Görev Planlayıcı', 'Bildirimler başarıyla aktif edildi.');
+                } else {
+                    showToast('Bildirim izni verilmedi.', true);
+                }
+            } catch (err) {
+                console.error('Bildirim izni hatası:', err);
+                showToast('Bildirim izni alınırken hata oluştu.', true);
+            }
+        });
+
+        document.getElementById('testPushBtn').addEventListener('click', function() {
+            if (!('Notification' in window)) {
+                showToast('Bu tarayıcı bildirimleri desteklemiyor.', true);
+                return;
+            }
+            if (Notification.permission !== 'granted') {
+                showToast('Önce "Bildirimleri Aç" butonuna basarak izin verin.', true);
+                return;
+            }
+            sendBrowserNotification('ŞOK Test Bildirimi', 'Mert Demir molaya çıktı (Test).');
+            showToast('Test bildirimi gönderildi.');
+        });
+
+        function renderManagerBreakAlerts() {
+            const box = document.getElementById('managerBreakAlertsBox');
+            if (!box) return;
+            if (!isManagerOrAssistant(state.session)) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            const dateStr = state.selectedDate;
+            const alerts = [];
+
+            state.staff.forEach(person => {
+                const limitMin = getBreakLimitMinutes(person.sicil, dateStr);
+                const usedMin = getUsedBreakMinutes(person.sicil, dateStr);
+                const active = state.activeBreakSessions?.[person.sicil];
+                const activeMin = active && (active.date || dateStr) === dateStr
+                    ? Math.floor(Math.max(0, Date.now() - active.startedAt) / 60000)
+                    : 0;
+                const totalMin = usedMin + activeMin;
+                if (totalMin > limitMin) {
+                    alerts.push({
+                        name: person.name,
+                        totalMin,
+                        limitMin,
+                        overMin: totalMin - limitMin,
+                        isActive: Boolean(active && (active.date || dateStr) === dateStr)
+                    });
+                }
+            });
+
+            if (!alerts.length) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            box.classList.remove('hidden');
+            box.innerHTML = `
+                <div class="px-3 py-2.5 rounded-xl bg-rose-50 border border-rose-300 space-y-1">
+                    <div class="text-xs font-extrabold text-rose-800">⚠️ Yönetici Uyarısı: Mola Sınırı Aşımı (${alerts.length} kişi)</div>
+                    ${alerts.map(a => `
+                        <div class="text-[11px] font-semibold text-rose-700 flex items-center justify-between gap-2">
+                            <span>${a.name}${a.isActive ? ' (Şu an molada)' : ''}</span>
+                            <span class="font-extrabold">${a.totalMin}/${a.limitMin} dk (+${a.overMin} dk fazla)</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderManagerBreakNotifications() {
+            const box = document.getElementById('managerBreakNotificationsBox');
+            if (!box) return;
+            if (!isManagerOrAssistant(state.session)) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            const notes = ensureManagerNotificationsDay(state.selectedDate);
+            if (!notes.length) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            box.classList.remove('hidden');
+            box.innerHTML = `
+                <div class="p-3 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-blue-900">Mola &amp; Kasa Bildirimleri</span>
+                        <button type="button" onclick="clearManagerBreakNotifications()" class="text-[11px] font-bold text-blue-700 hover:underline">Temizle</button>
+                    </div>
+                    ${notes.slice(0, 6).map(n => `
+                        <div class="flex items-center justify-between gap-2 text-[11px] ${n.type === 'alert' ? 'text-rose-800 font-bold' : 'text-slate-700'}">
+                            <span>${n.message}</span>
+                            <span class="font-mono text-[10px] text-slate-500 shrink-0">${n.time}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        window.clearManagerBreakNotifications = function() {
+            if (!isManagerOrAssistant(state.session)) return;
+            state.managerNotificationsByDate[state.selectedDate] = [];
+            saveState();
+            renderManagerBreakNotifications();
+        };
+
+        function renderManagerBreakOverview() {
+            const box = document.getElementById('managerBreakOverviewBox');
+            if (!box) return;
+            if (!isManagerOrAssistant(state.session)) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            const dateStr = state.selectedDate;
+            const rows = state.staff.map(person => {
+                const shift = getStaffShiftForDate(person.sicil, dateStr);
+                const limitMin = getBreakLimitMinutes(person.sicil, dateStr);
+                const usedMin = getUsedBreakMinutes(person.sicil, dateStr);
+                const active = state.activeBreakSessions?.[person.sicil];
+                const activeMin = active && (active.date || dateStr) === dateStr
+                    ? Math.floor(Math.max(0, Date.now() - active.startedAt) / 60000)
+                    : 0;
+                const totalMin = usedMin + activeMin;
+                const remainingMin = limitMin - totalMin;
+                const pct = Math.min(100, Math.round((totalMin / Math.max(1, limitMin)) * 100));
+                const isOver = remainingMin < 0;
+
+                return `
+                    <div class="p-2.5 rounded-xl border ${isOver ? 'border-rose-300 bg-rose-50/70' : active ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 bg-white'} space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-xs font-extrabold text-slate-900 truncate">
+                                    ${person.name}
+                                    ${active ? '<span class="ml-1 px-1.5 py-0.5 rounded-md bg-amber-200 text-amber-900 text-[9px] font-extrabold">Molada</span>' : ''}
+                                </div>
+                                <div class="text-[10px] text-slate-500">${shift} · Hak: ${limitMin} dk · Kullanılan: ${totalMin} dk</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-xs font-extrabold ${isOver ? 'text-rose-700' : remainingMin <= 10 ? 'text-amber-700' : 'text-emerald-700'}">
+                                    ${isOver ? `+${Math.abs(remainingMin)} dk aşım` : `${remainingMin} dk kaldı`}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                            <div class="h-full rounded-full ${isOver ? 'bg-rose-600' : active ? 'bg-amber-500' : 'bg-emerald-500'}" style="width: ${pct}%;"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            box.classList.remove('hidden');
+            box.innerHTML = `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-slate-900">Ekip Mola Durumu &amp; Kalan Süre</span>
+                        <span class="text-[10px] font-semibold text-slate-500">${dateStr}</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        ${rows}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderBreakCard() {
+            if (!state.session) return;
+            if (!state.activeBreakSessions) state.activeBreakSessions = {};
+            const mySicil = state.session.sicil;
+            const active = state.activeBreakSessions[mySicil];
+            const badge = document.getElementById('breakStatusBadge');
+            const text = document.getElementById('breakStatusText');
+            const timerBox = document.getElementById('breakTimerBox');
+            const btn = document.getElementById('breakToggleBtn');
+            const limitInfoEl = document.getElementById('breakLimitInfo');
+            const logsEl = document.getElementById('breakLogsList');
+            if (!badge || !btn || !logsEl) return;
+
+            if (breakIntervalId) {
+                clearInterval(breakIntervalId);
+                breakIntervalId = null;
+            }
+
+            const myShift = getStaffShiftForDate(mySicil, state.selectedDate);
+            const myLimitMin = getBreakLimitMinutes(mySicil, state.selectedDate);
+            const myUsedMin = getUsedBreakMinutes(mySicil, state.selectedDate);
+            const remainingMin = myLimitMin - myUsedMin;
+
+            if (limitInfoEl) {
+                limitInfoEl.innerHTML = `Vardiya: <span class="font-extrabold">${myShift}</span> · Hak: <span class="font-extrabold">${myLimitMin} dk</span> · Kullanılan: <span class="font-extrabold">${myUsedMin} dk</span> · ${remainingMin >= 0 ? `Kalan: <span class="font-extrabold text-emerald-700">${remainingMin} dk</span>` : `<span class="font-extrabold text-rose-700">${Math.abs(remainingMin)} dk fazla mola!</span>`}`;
+            }
+
+            if (active && active.startedAt) {
+                badge.textContent = 'Molada';
+                badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800';
+                text.textContent = `Başlangıç: ${active.startTimeLabel} · Dönünce "Moladan Döndüm" butonuna basın.`;
+                timerBox.classList.remove('hidden');
+                btn.textContent = 'Moladan Döndüm';
+                btn.className = 'px-4 py-2.5 rounded-xl sok-red text-xs font-extrabold shadow-sm';
+
+                const updateTimer = () => {
+                    const elapsed = Date.now() - active.startedAt;
+                    const activeMin = Math.floor(elapsed / 60000);
+                    const isOver = (myUsedMin + activeMin) > myLimitMin;
+                    timerBox.textContent = formatDuration(elapsed);
+                    timerBox.className = isOver
+                        ? 'px-3 py-1.5 rounded-xl bg-rose-100 border border-rose-300 text-xs font-mono font-extrabold text-rose-800'
+                        : 'px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-mono font-extrabold text-amber-800';
+                    renderManagerBreakAlerts();
+                    renderManagerBreakOverview();
+                };
+                updateTimer();
+                breakIntervalId = setInterval(updateTimer, 1000);
+            } else {
+                badge.textContent = 'Pasif';
+                badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600';
+                text.textContent = `Normal vardiya 1 saat (60 dk), Tam Gün 1.5 saat (90 dk) ile sınırlıdır.`;
+                timerBox.classList.add('hidden');
+                btn.textContent = 'Moladayım';
+                btn.className = 'px-4 py-2.5 rounded-xl sok-yellow text-xs font-extrabold shadow-sm';
+            }
+
+            renderManagerBreakAlerts();
+            renderManagerBreakOverview();
+            renderManagerBreakNotifications();
+
+            const logs = ensureBreakLogsDay(state.selectedDate);
+            if (!logs.length) {
+                logsEl.innerHTML = '';
+            } else {
+                logsEl.innerHTML = logs.slice(0, 8).map(item => `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl ${item.overLimit ? 'bg-rose-50 border border-rose-300' : 'bg-amber-50/60 border border-amber-200/80'} text-xs">
+                        <div>
+                            <span class="font-bold text-slate-900">${item.name}</span>
+                            <span class="text-slate-600 ml-1">${item.startTime} - ${item.endTime}</span>
+                            ${item.overLimit ? '<span class="ml-1.5 px-1.5 py-0.5 rounded-md bg-rose-200 text-rose-900 text-[10px] font-extrabold">Aşım</span>' : ''}
+                        </div>
+                        <span class="font-extrabold ${item.overLimit ? 'text-rose-700' : 'text-amber-800'}">${item.minutes} dk</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        document.getElementById('breakToggleBtn').addEventListener('click', function() {
+            if (!state.session) return;
+            if (!state.activeBreakSessions) state.activeBreakSessions = {};
+            const sicil = state.session.sicil;
+            const active = state.activeBreakSessions[sicil];
+
+            if (!active) {
+                const limitMin = getBreakLimitMinutes(sicil, state.selectedDate);
+                const usedMin = getUsedBreakMinutes(sicil, state.selectedDate);
+                const now = new Date();
+                const startTimeLabel = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                state.activeBreakSessions[sicil] = {
+                    sicil,
+                    name: state.session.name,
+                    date: state.selectedDate,
+                    startedAt: now.getTime(),
+                    startTimeLabel
+                };
+                pushManagerBreakNotification(
+                    state.selectedDate,
+                    `☕ ${state.session.name} molaya çıktı (${startTimeLabel} · Kullanılan: ${usedMin}/${limitMin} dk)`,
+                    'start'
+                );
+                saveState();
+                renderBreakCard();
+                renderManagerBreakNotifications();
+                showToast('Mola başladı. Dönünce "Moladan Döndüm" butonuna basın.');
+            } else {
+                const now = new Date();
+                const dateStr = active.date || state.selectedDate;
+                const endTimeLabel = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                const elapsedMs = Math.max(0, now.getTime() - active.startedAt);
+                const minutes = Math.max(1, Math.round(elapsedMs / 60000));
+                const limitMin = getBreakLimitMinutes(sicil, dateStr);
+                const usedBefore = getUsedBreakMinutes(sicil, dateStr);
+                const totalAfter = usedBefore + minutes;
+                const overLimit = totalAfter > limitMin;
+
+                const logs = ensureBreakLogsDay(dateStr);
+                logs.unshift({
+                    id: 'b_' + Date.now(),
+                    sicil,
+                    name: active.name,
+                    startTime: active.startTimeLabel,
+                    endTime: endTimeLabel,
+                    minutes,
+                    overLimit
+                });
+                pushManagerBreakNotification(
+                    dateStr,
+                    overLimit
+                        ? `⚠️ ${active.name} moladan döndü (${endTimeLabel}, ${minutes} dk · AŞIM: ${totalAfter}/${limitMin} dk)`
+                        : `✅ ${active.name} moladan döndü (${endTimeLabel}, ${minutes} dk · Toplam: ${totalAfter}/${limitMin} dk)`,
+                    overLimit ? 'alert' : 'end'
+                );
+
+                delete state.activeBreakSessions[sicil];
+                saveState();
+                renderBreakCard();
+                renderManagerBreakNotifications();
+                showToast(overLimit
+                    ? `Moladan dönüldü (${minutes} dk). Mola sınırı aşıldı (${totalAfter}/${limitMin} dk)!`
+                    : `Moladan dönüldü (${minutes} dk).`, overLimit);
+            }
+        });
+
+        function renderHeader() {
+            const s = state.session;
+            if (!s) return;
+            document.getElementById('currentUserName').textContent = s.name;
+            document.getElementById('currentUserSicil').textContent = s.sicil;
+            document.getElementById('currentUserRoleBadge').textContent = roleLabel(s.role);
+            document.getElementById('selectedDateInput').value = state.selectedDate;
+        }
+
+        function renderTaskAssigneeOptions() {
+            const select = document.getElementById('taskAssigneeSelect');
+            if (!select) return;
+            select.innerHTML = state.staff.map(p => `<option value="${p.name}">${p.name} (${roleLabel(p.role)})</option>`).join('');
+        }
+
+        function renderMyShiftCard(isStaffOnly) {
+            const card = document.getElementById('myShiftCard');
+            if (!card) return;
+            if (!isStaffOnly) {
+                card.classList.add('hidden');
+                return;
+            }
+            card.classList.remove('hidden');
+
+            const sicil = state.session.sicil;
+            const todayKey = getWeekDayKey(state.selectedDate);
+            const todayShift = getStaffShiftForDate(sicil, state.selectedDate);
+            const plan = state.weeklyShifts?.[sicil] || {};
+
+            document.getElementById('myTodayShiftText').textContent = `${state.selectedDate} Vardiyası`;
+            document.getElementById('myShiftBadge').textContent = todayShift;
+
+            const grid = document.getElementById('myWeekShiftGrid');
+            grid.innerHTML = WEEK_DAYS.map(d => {
+                const shift = plan[d.key] || todayShift || 'Sabah';
+                const isToday = d.key === todayKey;
+                const isOff = shift === 'İzinli';
+                return `
+                    <div class="rounded-xl px-1.5 py-2 border ${isToday ? 'border-blue-600 bg-white shadow-sm' : 'border-blue-100 bg-white/80'}">
+                        <div class="text-[10px] font-bold ${isToday ? 'text-blue-700' : 'text-slate-500'}">${d.label}</div>
+                        <div class="text-[10px] font-extrabold mt-0.5 leading-tight ${isOff ? 'text-rose-600' : 'text-slate-800'}">${shift}</div>
+                    </div>
+                `;
+            }).join('');
+
+            renderStoreWeekShiftTable(todayKey);
+        }
+
+        function renderStoreWeekShiftTable(todayKey) {
+            const container = document.getElementById('storeWeekShiftTable');
+            if (!container) return;
+
+            const headerCells = WEEK_DAYS.map(d => `
+                <th class="px-2 py-2 text-center font-bold border-b border-slate-200 ${d.key === todayKey ? 'bg-blue-50 text-blue-700' : 'bg-slate-50 text-slate-600'}">${d.label}</th>
+            `).join('');
+
+            const rows = state.staff.map(person => {
+                const isMe = state.session && person.sicil === state.session.sicil;
+                const personPlan = state.weeklyShifts?.[person.sicil] || {};
+                const fallbackShift = getStaffShiftForDate(person.sicil, state.selectedDate);
+
+                const dayCells = WEEK_DAYS.map(d => {
+                    const shift = personPlan[d.key] || fallbackShift || 'Sabah';
+                    const isOff = shift === 'İzinli';
+                    const isToday = d.key === todayKey;
+                    return `
+                        <td class="px-1.5 py-2 text-center border-b border-slate-100 whitespace-nowrap ${isToday ? 'bg-blue-50/50' : ''}">
+                            <span class="inline-block px-1.5 py-0.5 rounded-md text-[10px] font-bold ${isOff ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-800'}">${shift}</span>
+                        </td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr class="${isMe ? 'bg-blue-50/40' : ''}">
+                        <td class="px-2.5 py-2 border-b border-slate-100 whitespace-nowrap sticky left-0 ${isMe ? 'bg-blue-50' : 'bg-white'}">
+                            <div class="text-[11px] font-bold text-slate-900">${person.name}${isMe ? ' (Sen)' : ''}</div>
+                            <div class="text-[10px] text-slate-500">${roleLabel(person.role)}</div>
+                        </td>
+                        ${dayCells}
+                    </tr>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <table class="w-full text-left border-collapse min-w-[520px]">
+                    <thead>
+                        <tr>
+                            <th class="px-2.5 py-2 text-[10px] font-bold text-slate-600 bg-slate-50 border-b border-slate-200 sticky left-0 z-10">Personel</th>
+                            ${headerCells}
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+        }
+
+        function renderTasks() {
+            const isStaffOnly = state.session && normalizeRole(state.session.role) === 'staff';
+            renderMyShiftCard(isStaffOnly);
+            renderStaffPalletCard(isStaffOnly);
+
+            const dayTasks = state.tasks.filter(t => {
+                if (t.date !== state.selectedDate) return false;
+                return true;
+            }).filter(t => {
+                if (state.taskFilter === 'open') return !t.done;
+                if (state.taskFilter === 'done') return t.done;
+                return true;
+            });
+
+            const list = document.getElementById('taskList');
+            if (!dayTasks.length) {
+                list.innerHTML = '<div class="text-xs text-slate-500 py-4 text-center">Bu filtrede görev bulunmuyor.</div>';
+                return;
+            }
+
+            list.innerHTML = dayTasks.map(t => `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-2xl border ${t.done ? 'bg-emerald-50/50 border-emerald-200' : 'bg-white border-slate-200'}">
+                    <label class="flex items-center gap-3 cursor-pointer min-w-0">
+                        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" class="w-5 h-5 rounded accent-blue-700">
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold ${t.done ? 'line-through text-slate-400' : 'text-slate-900'} truncate">${t.title}</div>
+                            <div class="text-[11px] text-slate-500">${t.done && t.completedBy ? `Tamamlayan: <span class="font-semibold text-slate-700">${t.completedBy}</span>` : (t.assignee || 'Ortak Görev')} · <span class="font-bold text-blue-700">+${t.points || 15} puan</span></div>
+                        </div>
+                    </label>
+                    ${isManagerOrAssistant(state.session) ? `<button type="button" onclick="deleteTask('${t.id}')" class="text-xs font-bold text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50">Sil</button>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function ensurePalletUnloadsDay(dateStr) {
+            if (!state.palletUnloadsByDate) state.palletUnloadsByDate = {};
+            if (!Array.isArray(state.palletUnloadsByDate[dateStr])) {
+                state.palletUnloadsByDate[dateStr] = [];
+            }
+            return state.palletUnloadsByDate[dateStr];
+        }
+
+        function renderStaffPalletCard(isStaffOnly) {
+            const card = document.getElementById('staffPalletCard');
+            if (!card) return;
+            if (!isStaffOnly) {
+                card.classList.add('hidden');
+                return;
+            }
+            card.classList.remove('hidden');
+
+            const dayPallets = ensurePalletDay(state.selectedDate);
+            const total = PALLET_CATEGORIES.reduce((sum, c) => sum + Number(dayPallets[c] || 0), 0);
+            document.getElementById('staffTotalPallets').textContent = `${total} palet`;
+
+            document.getElementById('staffPalletSummaryGrid').innerHTML = PALLET_CATEGORIES.map(cat => `
+                <div class="p-2.5 rounded-xl bg-white border border-amber-200 text-center">
+                    <div class="text-[11px] font-bold text-slate-600">${cat}</div>
+                    <div class="text-base font-extrabold text-slate-900">${Number(dayPallets[cat] || 0)}</div>
+                </div>
+            `).join('');
+
+            const catSelect = document.getElementById('staffPalletCategorySelect');
+            const prevCat = PALLET_CATEGORIES.includes(catSelect.value) ? catSelect.value : PALLET_CATEGORIES[0];
+            catSelect.innerHTML = PALLET_CATEGORIES.map(c => `<option value="${c}" ${c === prevCat ? 'selected' : ''}>${c}</option>`).join('');
+
+            const coWorkersEl = document.getElementById('staffCoWorkersList');
+            coWorkersEl.innerHTML = state.staff.map(person => {
+                const isMe = person.sicil === state.session.sicil;
+                return `
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${isMe ? 'bg-blue-50 border-blue-400 text-blue-900' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+                        <input type="checkbox" name="palletTeam" value="${person.sicil}" ${isMe ? 'checked' : ''} class="rounded accent-blue-700">
+                        <span>${person.name}${isMe ? ' (Sen)' : ''}</span>
+                    </label>
+                `;
+            }).join('');
+
+            const logs = ensurePalletUnloadsDay(state.selectedDate);
+            const logEl = document.getElementById('staffUnloadedLog');
+            if (!logs.length) {
+                logEl.innerHTML = '<div class="text-[11px] text-slate-500">Bugün henüz barkod teyitli palet atılmadı.</div>';
+            } else {
+                logEl.innerHTML = logs.slice(0, 8).map(item => `
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+                        <div>
+                            <span class="font-bold text-slate-900">${item.category}</span>
+                            <span class="font-mono text-[11px] text-slate-500 ml-1.5">[${item.barcode}]</span>
+                            <div class="text-[11px] text-slate-600">Atanlar: ${item.workers.map(w => w.name).join(', ')}</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 font-extrabold">+${item.pointsPerWorker}p / kişi</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        document.getElementById('staffPalletUnloadForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!state.session) return;
+
+            const category = document.getElementById('staffPalletCategorySelect').value;
+            const barcode = document.getElementById('staffPalletBarcodeInput').value.trim().toUpperCase();
+            if (!barcode) {
+                showToast('Önce palet barkodunu kamera veya okuyucu ile okutun.', true);
+                return;
+            }
+
+            const scannedKey = `${state.selectedDate}:${barcode}`;
+            if (state.scannedBarcodesByDate[scannedKey]) {
+                showToast(`Barkod (${barcode}) bugün zaten teyit edilmiş.`, true);
+                return;
+            }
+
+            const checkedSicils = Array.from(document.querySelectorAll('input[name="palletTeam"]:checked')).map(cb => cb.value);
+            if (!checkedSicils.includes(state.session.sicil)) {
+                checkedSicils.unshift(state.session.sicil);
+            }
+
+            const workers = checkedSicils
+                .map(sicil => state.staff.find(s => s.sicil === sicil))
+                .filter(Boolean);
+
+            const dayPallets = ensurePalletDay(state.selectedDate);
+            const totalPalletPoints = 30;
+            const pointsPerWorker = Math.max(10, Math.round(totalPalletPoints / workers.length));
+
+            workers.forEach(w => {
+                addPointsForAssignee(w.name, state.selectedDate, pointsPerWorker);
+            });
+
+            // Yönetici/yardımcı ekranındaki güncel kategori sayısından da 1 düş
+            dayPallets[category] = Math.max(0, Number(dayPallets[category] || 0) - 1);
+            state.palletBarcodeMap[barcode] = category;
+            state.scannedBarcodesByDate[scannedKey] = category;
+
+            const logs = ensurePalletUnloadsDay(state.selectedDate);
+            logs.unshift({
+                id: 'p_' + Date.now(),
+                barcode,
+                category,
+                workers: workers.map(w => ({ sicil: w.sicil, name: w.name })),
+                pointsPerWorker,
+                at: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+            });
+
+            document.getElementById('staffPalletBarcodeInput').value = '';
+            document.getElementById('scannerStatusText').textContent = 'Hazır: Sıradaki paletin barkodunu okutun.';
+            saveState();
+            renderAll();
+            showToast(`${barcode} teyitlendi! ${category} sayısından 1 düştü, ${workers.length} kişiye +${pointsPerWorker} puan işlendi.`);
+        });
+
+        function ensurePalletDay(dateStr) {
+            if (!state.palletsByDate[dateStr]) {
+                state.palletsByDate[dateStr] = {};
+                PALLET_CATEGORIES.forEach(c => { state.palletsByDate[dateStr][c] = 0; });
+            }
+            return state.palletsByDate[dateStr];
+        }
+
+        function renderPallets() {
+            if (!isManagerOrAssistant(state.session)) return;
+            const dayPallets = ensurePalletDay(state.selectedDate);
+            const select = document.getElementById('barcodeCategorySelect');
+            if (select) {
+                select.innerHTML = PALLET_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+            }
+
+            renderWeeklyShipments();
+
+            const grid = document.getElementById('palletGrid');
+            grid.innerHTML = PALLET_CATEGORIES.map(cat => {
+                const count = Number(dayPallets[cat] || 0);
+                const shipDays = state.weeklyShipments?.[cat] || [];
+                const isShipDay = shipDays.includes(getWeekDayKey(state.selectedDate));
+                return `
+                    <div class="p-3.5 rounded-2xl border ${isShipDay ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/70'} flex items-center justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-sm font-bold text-slate-900">${cat}</span>
+                                ${isShipDay ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-200 text-amber-900">Sevkiyat</span>' : ''}
+                            </div>
+                            <div class="text-xs text-slate-500">Kalan: <span class="font-extrabold text-slate-900">${count}</span></div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="changePalletCount('${cat}', -1)" class="w-9 h-9 rounded-xl bg-white border border-slate-300 font-extrabold text-base">-</button>
+                            <button type="button" onclick="changePalletCount('${cat}', 1)" class="w-9 h-9 rounded-xl sok-blue font-extrabold text-base">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            renderManagerPalletReport();
+        }
+
+        function renderManagerPalletReport() {
+            const listEl = document.getElementById('managerPalletReportList');
+            const countEl = document.getElementById('managerPalletReportCount');
+            if (!listEl || !countEl) return;
+
+            const logs = ensurePalletUnloadsDay(state.selectedDate);
+            countEl.textContent = `${logs.length} palet`;
+
+            if (!logs.length) {
+                listEl.innerHTML = '<div class="p-4 text-xs text-slate-500 text-center">Seçili gün için barkod okutularak atılmış palet kaydı bulunmuyor.</div>';
+                return;
+            }
+
+            const rows = logs.map(item => `
+                <tr class="border-t border-slate-100">
+                    <td class="px-3 py-2 font-mono text-xs font-bold text-slate-900 whitespace-nowrap">${item.barcode}</td>
+                    <td class="px-3 py-2 text-xs font-semibold text-slate-700 whitespace-nowrap">${item.category}</td>
+                    <td class="px-3 py-2 text-xs text-slate-800">${item.workers.map(w => w.name).join(', ')}</td>
+                    <td class="px-3 py-2 text-xs font-bold text-emerald-700 whitespace-nowrap">+${item.pointsPerWorker}p</td>
+                    <td class="px-3 py-2 text-[11px] text-slate-500 whitespace-nowrap">${item.at || '-'}</td>
+                </tr>
+            `).join('');
+
+            listEl.innerHTML = `
+                <table class="w-full text-left border-collapse min-w-[460px]">
+                    <thead class="bg-slate-50 text-[11px] font-bold text-slate-600">
+                        <tr>
+                            <th class="px-3 py-2">Palet Barkodu</th>
+                            <th class="px-3 py-2">Kategori</th>
+                            <th class="px-3 py-2">Atan Personeller</th>
+                            <th class="px-3 py-2">Puan</th>
+                            <th class="px-3 py-2">Saat</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+        }
+
+        function renderWeeklyShipments() {
+            const catSelect = document.getElementById('shipmentCategorySelect');
+            const grid = document.getElementById('shipmentDaysGrid');
+            const badge = document.getElementById('selectedDayShipmentBadge');
+            if (!catSelect || !grid || !badge) return;
+
+            const currentCat = PALLET_CATEGORIES.includes(catSelect.value) ? catSelect.value : PALLET_CATEGORIES[0];
+            catSelect.innerHTML = PALLET_CATEGORIES.map(c => `<option value="${c}" ${c === currentCat ? 'selected' : ''}>${c}</option>`).join('');
+
+            const activeDays = state.weeklyShipments[currentCat] || [];
+            grid.innerHTML = WEEK_DAYS.map(d => {
+                const active = activeDays.includes(d.key);
+                return `
+                    <button type="button" onclick="toggleShipmentDay('${currentCat}', '${d.key}')"
+                        class="py-2 rounded-xl text-xs font-bold border transition ${active ? 'sok-blue border-blue-800 shadow-sm' : 'bg-white border-slate-200 text-slate-700'}">
+                        ${d.label}
+                    </button>
+                `;
+            }).join('');
+
+            const selectedDayKey = getWeekDayKey(state.selectedDate);
+            const todayShipCats = PALLET_CATEGORIES.filter(c => (state.weeklyShipments[c] || []).includes(selectedDayKey));
+            badge.textContent = todayShipCats.length
+                ? `Seçili gün (${state.selectedDate}) sevkiyatı: ${todayShipCats.join(', ')}`
+                : `Seçili gün (${state.selectedDate}) için planlı sevkiyat yok.`;
+        }
+
+        window.toggleShipmentDay = function(category, dayKey) {
+            if (!isManagerOrAssistant(state.session)) return;
+            const list = state.weeklyShipments[category] || [];
+            const exists = list.includes(dayKey);
+            state.weeklyShipments[category] = exists ? list.filter(k => k !== dayKey) : [...list, dayKey];
+            saveState();
+            renderPallets();
+            showToast(`${category} sevkiyat günü güncellendi.`);
+        };
+
+        window.deleteTask = function(id) {
+            if (!isManagerOrAssistant(state.session)) return;
+            const t = state.tasks.find(x => x.id === id);
+            if (t && t.done) {
+                addPointsForAssignee(t.assignee, t.date, -Number(t.points || 15));
+            }
+            state.tasks = state.tasks.filter(x => x.id !== id);
+            saveState();
+            renderLeaderboard();
+            renderTasks();
+            showToast('Görev silindi.');
+        };
+
+        window.changePalletCount = function(category, delta) {
+            if (!isManagerOrAssistant(state.session)) return;
+            const dayPallets = ensurePalletDay(state.selectedDate);
+            dayPallets[category] = Math.max(0, Number(dayPallets[category] || 0) + delta);
+            saveState();
+            renderPallets();
+        };
+
+        window.openShiftModal = function(sicil) {
+            if (!isManagerOrAssistant(state.session)) return;
+            const person = state.staff.find(s => s.sicil === sicil);
+            if (!person) return;
+            editingShiftSicil = sicil;
+            editingShiftDay = getWeekDayKey(state.selectedDate);
+
+            document.getElementById('shiftModalTitle').textContent = person.name;
+            document.getElementById('shiftModalSubtitle').textContent = `${roleLabel(person.role)} · Sicil ${person.sicil}`;
+            renderShiftModalControls();
+            document.getElementById('shiftModal').classList.remove('hidden');
+        };
+
+        function renderShiftModalControls() {
+            if (!state.weeklyShifts[editingShiftSicil]) {
+                state.weeklyShifts[editingShiftSicil] = { mon: 'Sabah', tue: 'Sabah', wed: 'Sabah', thu: 'Sabah', fri: 'Sabah', sat: 'Ara', sun: 'İzinli' };
+            }
+            const plan = state.weeklyShifts[editingShiftSicil];
+
+            document.getElementById('shiftDayTabs').innerHTML = WEEK_DAYS.map(d => `
+                <button type="button" onclick="selectShiftDay('${d.key}')" class="py-2 rounded-xl text-xs font-bold ${d.key === editingShiftDay ? 'sok-blue' : 'bg-slate-100 text-slate-700'}">
+                    ${d.label}
+                </button>
+            `).join('');
+
+            const current = plan[editingShiftDay] || 'Sabah';
+            document.getElementById('shiftOptions').innerHTML = SHIFT_TYPES.map(shift => `
+                <button type="button" onclick="setShiftOption('${shift}')" class="py-3 rounded-2xl border text-sm font-bold ${current === shift ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700'}">
+                    ${shift}
+                </button>
+            `).join('');
+        }
+
+        window.selectShiftDay = function(dayKey) {
+            editingShiftDay = dayKey;
+            renderShiftModalControls();
+        };
+
+        window.setShiftOption = function(shift) {
+            state.weeklyShifts[editingShiftSicil][editingShiftDay] = shift;
+            renderShiftModalControls();
+        };
+
+        // Olay Dinleyicileri
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const sicil = document.getElementById('loginSicil').value.trim();
+            const pin = document.getElementById('loginPin').value.trim();
+            const errorEl = document.getElementById('loginError');
+
+            const user = state.staff.find(s => String(s.sicil).trim() === sicil && String(s.pin).trim() === pin);
+            if (!user) {
+                errorEl.textContent = 'Sicil No veya PIN hatalı.';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+            errorEl.classList.add('hidden');
+            state.session = { sicil: user.sicil, name: user.name, role: normalizeRole(user.role) };
+            saveState();
+            renderAll();
+            showToast(`Hoş geldiniz, ${user.name}`);
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', function() {
+            state.session = null;
+            saveState();
+            document.getElementById('loginPin').value = '';
+            renderAll();
+        });
+
+        document.getElementById('selectedDateInput').addEventListener('change', function(e) {
+            state.selectedDate = e.target.value || todayISO();
+            saveState();
+            renderAll();
+        });
+
+        document.getElementById('shipmentCategorySelect').addEventListener('change', function() {
+            renderWeeklyShipments();
+        });
+
+        document.querySelectorAll('.task-filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                state.taskFilter = btn.dataset.filter || 'all';
+                document.querySelectorAll('.task-filter-btn').forEach(b => {
+                    b.className = 'task-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700';
+                });
+                btn.className = 'task-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white';
+                renderTasks();
+            });
+        });
+
+        document.getElementById('addTaskForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!isManagerOrAssistant(state.session)) return;
+            const title = document.getElementById('taskTitleInput').value.trim();
+            const points = Math.max(5, Number(document.getElementById('taskPointsInput').value || 15));
+            if (!title) return;
+
+            state.tasks.unshift({
+                id: 't_' + Date.now(),
+                date: state.selectedDate,
+                title,
+                assignee: 'Ortak Görev',
+                completedBy: null,
+                points,
+                done: false
+            });
+            document.getElementById('taskTitleInput').value = '';
+            document.getElementById('taskPointsInput').value = '15';
+            saveState();
+            renderTasks();
+            showToast('Görev ortak havuza eklendi.');
+        });
+
+        document.getElementById('barcodeScanForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!isManagerOrAssistant(state.session)) return;
+            const code = document.getElementById('barcodeInput').value.trim();
+            const selectedCategory = document.getElementById('barcodeCategorySelect').value;
+            if (!code) return;
+
+            const mappedCategory = state.palletBarcodeMap[code] || selectedCategory;
+            state.palletBarcodeMap[code] = mappedCategory;
+
+            const scannedKey = `${state.selectedDate}:${code}`;
+            if (state.scannedBarcodesByDate[scannedKey]) {
+                showToast(`Bu barkod (${code}) bugün zaten düşülmüş.`, true);
+                return;
+            }
+
+            const dayPallets = ensurePalletDay(state.selectedDate);
+            dayPallets[mappedCategory] = Math.max(0, Number(dayPallets[mappedCategory] || 0) - 1);
+            state.scannedBarcodesByDate[scannedKey] = mappedCategory;
+
+            document.getElementById('barcodeInput').value = '';
+            const managerLogs = ensurePalletUnloadsDay(state.selectedDate);
+            managerLogs.unshift({
+                id: 'pm_' + Date.now(),
+                barcode: code,
+                category: mappedCategory,
+                workers: [{ sicil: state.session.sicil, name: state.session.name }],
+                pointsPerWorker: 0,
+                at: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+            });
+            saveState();
+            renderPallets();
+            showToast(`${mappedCategory} kategorisinden 1 palet düşüldü.`);
+        });
+
+        document.getElementById('addStaffForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!isManagerOrAssistant(state.session)) return;
+            const sicil = document.getElementById('staffSicilInput').value.trim();
+            const name = document.getElementById('staffNameInput').value.trim();
+            const role = normalizeRole(document.getElementById('staffRoleSelect').value);
+            const pin = document.getElementById('staffPinInput').value.trim();
+
+            if (!sicil || !name || pin.length < 4) {
+                showToast('Sicil, ad soyad ve en az 4 haneli PIN girin.', true);
+                return;
+            }
+            if (state.staff.some(s => s.sicil === sicil)) {
+                showToast('Bu sicil numarası zaten kayıtlı.', true);
+                return;
+            }
+
+            state.staff.push({ sicil, name, role, pin, shift: 'Sabah' });
+            state.weeklyShifts[sicil] = { mon: 'Sabah', tue: 'Sabah', wed: 'Sabah', thu: 'Sabah', fri: 'Sabah', sat: 'Ara', sun: 'İzinli' };
+
+            e.target.reset();
+            saveState();
+            renderLeaderboard();
+            renderTaskAssigneeOptions();
+            renderStaff();
+            showToast('Personel eklendi.');
+        });
+
+        document.getElementById('closeShiftModalBtn').addEventListener('click', function() {
+            document.getElementById('shiftModal').classList.add('hidden');
+        });
+
+        document.getElementById('saveShiftModalBtn').addEventListener('click', function() {
+            document.getElementById('shiftModal').classList.add('hidden');
+            saveState();
+            renderAll();
+            showToast('Haftalık vardiya kaydedildi.');
+        });
+
+        document.getElementById('openRolloverConfirmBtn').addEventListener('click', function() {
+            const dayPallets = ensurePalletDay(state.selectedDate);
+            const entries = PALLET_CATEGORIES.filter(c => Number(dayPallets[c] || 0) > 0);
+            const nextDate = addDaysISO(state.selectedDate, 1);
+
+            const summary = document.getElementById('rolloverSummary');
+            if (!entries.length) {
+                summary.innerHTML = '<div class="text-slate-500">Devredilecek kalan palet bulunmuyor.</div>';
+            } else {
+                summary.innerHTML = `
+                    <div class="font-bold text-slate-800 mb-1">Hedef Tarih: ${nextDate} (Otomatik görev oluşturulacak)</div>
+                    ${entries.map(c => `<div class="flex justify-between"><span>${c}</span><span class="font-bold">${dayPallets[c]} palet</span></div>`).join('')}
+                `;
+            }
+
+            const cb = document.getElementById('rolloverConfirmCheckbox');
+            cb.checked = false;
+            document.getElementById('confirmRolloverBtn').disabled = true;
+            document.getElementById('rolloverModal').classList.remove('hidden');
+        });
+
+        document.getElementById('rolloverConfirmCheckbox').addEventListener('change', function(e) {
+            document.getElementById('confirmRolloverBtn').disabled = !e.target.checked;
+        });
+
+        document.getElementById('cancelRolloverBtn').addEventListener('click', function() {
+            document.getElementById('rolloverModal').classList.add('hidden');
+        });
+
+        document.getElementById('confirmRolloverBtn').addEventListener('click', function() {
+            const dayPallets = ensurePalletDay(state.selectedDate);
+            const nextDate = addDaysISO(state.selectedDate, 1);
+            const nextPallets = ensurePalletDay(nextDate);
+            let createdTasks = 0;
+
+            PALLET_CATEGORIES.forEach(c => {
+                const rem = Number(dayPallets[c] || 0);
+                if (rem > 0) {
+                    nextPallets[c] = Number(nextPallets[c] || 0) + rem;
+                    dayPallets[c] = 0;
+
+                    const rolloverTaskId = `rollover_${nextDate}_${c}`;
+                    const exists = state.tasks.some(t => t.id === rolloverTaskId);
+                    if (!exists) {
+                        state.tasks.unshift({
+                            id: rolloverTaskId,
+                            date: nextDate,
+                            title: `Devreden ${c} paletini at (${rem} palet)`,
+                            assignee: 'Ortak Görev',
+                            completedBy: null,
+                            points: Math.min(60, 15 + rem * 5),
+                            done: false
+                        });
+                        createdTasks += 1;
+                    }
+                }
+            });
+
+            document.getElementById('rolloverModal').classList.add('hidden');
+            saveState();
+            renderAll();
+            showToast(`Kalan paletler ${nextDate} tarihine devredildi (${createdTasks} görev eklendi).`);
+        });
+
+        window.toggleTask = function(id) {
+            const task = state.tasks.find(t => t.id === id);
+            if (!task) return;
+            const nextDone = !task.done;
+            task.done = nextDone;
+            const points = Number(task.points || 15);
+            if (nextDone) {
+                const who = state.session?.name || task.assignee;
+                task.completedBy = who;
+                addPointsForAssignee(who, task.date, points);
+                showToast(`Görev tamamlandı (+${points} puan: ${who}).`);
+            } else {
+                const who = task.completedBy || task.assignee;
+                addPointsForAssignee(who, task.date, -points);
+                task.completedBy = null;
+                showToast('Görev tekrar ortak havuza açıldı.');
+            }
+            saveState();
+            renderLeaderboard();
+            renderTasks();
+        };
+
+        function renderStaff() {
+            const container = document.getElementById('staffList');
+            if (!container) return;
+            const todayKey = getWeekDayKey(state.selectedDate);
+            container.innerHTML = state.staff.map(person => {
+                const shift = getStaffShiftForDate(person.sicil, state.selectedDate);
+                const plan = state.weeklyShifts?.[person.sicil] || {};
+                const weekSummary = WEEK_DAYS.map(d => `${d.label}:${(plan[d.key] || shift).slice(0, 1)}`).join(' ');
+                return `
+                    <button type="button" onclick="openShiftModal('${person.sicil}')"
+                        class="text-left p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:border-blue-400 hover:bg-blue-50/40 transition space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-bold text-slate-900 truncate">${person.name}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-700 shrink-0">${shift}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500">${roleLabel(person.role)} · Sicil ${person.sicil}</div>
+                        <div class="text-[10px] font-mono text-slate-600 truncate">${weekSummary}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            const loginScreen = document.getElementById('loginScreen');
+            const appShell = document.getElementById('appShell');
+            if (!state.session) {
+                loginScreen.classList.remove('hidden');
+                appShell.classList.add('hidden');
+                return;
+            }
+            loginScreen.classList.add('hidden');
+            appShell.classList.remove('hidden');
+
+            applyRoleVisibility();
+            renderHeader();
+            renderPushNotificationStatus();
+            renderTaskAssigneeOptions();
+            renderLeaderboard();
+            renderCashierCard();
+            renderBreakCard();
+            renderTasks();
+            renderPallets();
+            renderStaff();
+        }
+
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', renderAll);
+        } else {
+            renderAll();
+        }
+    </script>
+</body>
+</html>
